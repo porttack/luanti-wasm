@@ -10,6 +10,31 @@ This has only been tested on Ubuntu 20.04.
 
 * Ubuntu: apt-get install -y build-essential cmake tclsh
 
+### macOS (Apple silicon)
+
+The build scripts run natively on macOS (12.3 or later, for `readlink -f`). They use
+only tools that macOS has, or that the scripts fall back to when a GNU tool is missing
+(`nproc`, `sha256sum`, `md5sum`, `sed -i`).
+
+* Xcode command line tools: `xcode-select --install`
+* Homebrew packages: `brew install cmake wget zstd gettext`
+* `tclsh`, `python3`, `git`, `patch` and `tar` come with macOS (or Xcode).
+
+The first build downloads the Emscripten SDK and several source archives, so it needs
+the internet. The finished `www/` folder does not, so it can be copied to another
+machine.
+
+### Docker
+
+A Linux build needs nothing installed beyond Docker. This is what the CI workflow runs:
+
+    docker build . -t luantiweb
+    docker run --rm luantiweb ls -la /luanti-wasm/www
+
+To copy the result out of the image:
+
+    docker create --name lw luantiweb && docker cp lw:/luanti-wasm/www ./www && docker rm lw
+
 Building
 ---------
 

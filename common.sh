@@ -43,7 +43,9 @@ INSTALL_DIR="$BUILD_DIR/install"
 WWW_DIR="$BASE_DIR/www"
 mkdir -p "$SOURCES_DIR" "$BUILD_DIR" "$INSTALL_DIR"
 
-export MAKEFLAGS="-j$(nproc)"
+# nproc is GNU only. macOS has sysctl.
+JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+export MAKEFLAGS="-j$JOBS"
 
 export CFLAGS="$COMMON_CFLAGS -pthread -fwasm-exceptions -sJSPI"
 export CXXFLAGS="$COMMON_CFLAGS -pthread -fwasm-exceptions -sJSPI"
@@ -64,7 +66,13 @@ function getsource() {
   if [ ! -f "$filename" ]; then
     wget "$url" -O "$filename"
   fi
-  if ! sha256sum "$filename" | grep -q "$hsh"; then
+  # sha256sum is GNU only. shasum comes with macOS (and with perl on Linux).
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$filename")"
+  else
+    actual="$(shasum -a 256 "$filename")"
+  fi
+  if ! echo "$actual" | grep -q "$hsh"; then
     echo "Wrong sha256 checksum for $filename"
     exit 1
   fi

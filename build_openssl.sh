@@ -25,7 +25,8 @@ emconfigure ./Configure linux-generic64 \
   -DPEDANTIC \
   --prefix="$INSTALL_DIR" --openssldir=/ssl
 
-sed -i 's|^CROSS_COMPILE.*$|CROSS_COMPILE=|g' Makefile
+# sed -i differs between GNU and BSD sed, so write to a new file and move it into place.
+sed 's|^CROSS_COMPILE.*$|CROSS_COMPILE=|g' Makefile > Makefile.new && mv Makefile.new Makefile
 
 # build_generated needs to be done first, because
 # the dependency is not modeled correctly.

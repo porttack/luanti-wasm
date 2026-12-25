@@ -6,7 +6,12 @@ source common.sh
 # This is used as a prefix for cache invalidation
 SEEDFILE="/tmp/luanti_build_uuid_seed"
 dd status=none if=/dev/urandom bs=64 count=1 > "$SEEDFILE"
-md5sum -b "$SEEDFILE" > "$SEEDFILE".hash
+# md5sum is GNU only (older macOS has md5 -r, which prints the same hash first).
+if command -v md5sum >/dev/null 2>&1; then
+  md5sum -b "$SEEDFILE" > "$SEEDFILE".hash
+else
+  md5 -r "$SEEDFILE" > "$SEEDFILE".hash
+fi
 RELEASE_UUID=`cut -b -12 "$SEEDFILE".hash`
 # Clean up temp files
 rm "$SEEDFILE" "$SEEDFILE".hash
