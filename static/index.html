@@ -143,12 +143,26 @@
           return match ? match[0] : value;
       }
 
+      // ?proxy=ws://host:port/ (or wss://) names one proxy by its full address. When it
+      // does, only that proxy is used: the public regional proxies above are not probed
+      // and not offered for direct dialling, so nothing outside the classroom is contacted.
+      // This is how a school runs with its own proxy and no internet.
+      function directProxy() {
+          const value = (new URLSearchParams(window.location.search).get('proxy') || '').trim();
+          return /^wss?:\/\//i.test(value) ? value : null;
+      }
+
       // Connects to every proxy at once and PINGs each over its WebSocket.
       // Resolves to [wsUrl, wtUrl] for the one with the best round trip, once
       // every proxy has answered or failed, or after PROXY_PROBE_MS at most.
       // Only the PINGs are timed: the connection itself takes several round
       // trips (TCP, TLS), and more for a cold DNS lookup.
       function chooseProxy() {
+          const direct = directProxy();
+          if (direct) {
+              consolePrint(`Using proxy ${direct}, as ?proxy= asks (no other proxy is contacted)`);
+              return Promise.resolve([direct, ""]);
+          }
           return new Promise((resolve) => {
               const start = performance.now();
               const since = (t) => Math.round(performance.now() - t);
@@ -357,7 +371,7 @@
           // Launching waits for the proxy probe started at the top of the
           // page. The launcher's own loading (the wasm module, the base and
           // certs packs) is already under way meanwhile.
-          mtl.setPeers(PROXY_REGIONS.map(([host, region, ips]) => {
+          mtl.setPeers(directProxy() ? [] : PROXY_REGIONS.map(([host, region, ips]) => {
               const [ws, wt] = proxyUrls(host);
               return {ws, wt, ips};
           }));
