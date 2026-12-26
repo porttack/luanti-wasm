@@ -10,7 +10,7 @@
 //             When this browser is signed in to it, it opens as a pane beside the game.
 //             Start the dashboard with --page-origin set to this page's origin.
 window.CLASSROOM = {
-    title: 'Build Lab',
+    title: 'Luanti Lab',
     proxy: 'wss://127.0.0.1:30000/',
     proxywt: '',
     proxyip: '127.0.0.2',
