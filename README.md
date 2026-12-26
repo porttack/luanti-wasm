@@ -146,3 +146,31 @@ your own instead, set $EMSDK before building (e.g. using `emsdk_env.sh`). An ext
 may need to be patched by running this exactly once:
 
     ./apply_patches.sh /path/to/emsdk
+
+Classroom use: your own proxy and your own server
+-------------------------------------------------
+
+This branch lets the page use one proxy that you run, and contact nothing else (the public
+regional proxies are not probed). Pair it with the `classroom` branch of `lwproxy`, whose
+`[[upstream]]` setting bridges a browser to an ordinary Luanti server.
+
+    ?proxy=ws://127.0.0.1:7777/      the proxy, by its full address
+    &proxyip=127.0.0.2               the address the game is dialed at (see below)
+    &go&name=Student1&address=127.0.0.2&port=30000
+
+The game's `address` and `port` are not the server's. They name the proxy's upstream port.
+The page treats `127.0.0.1` and `::1` as the browser's own private loopback, so a game at
+`127.0.0.1` never leaves the page. Use any other address that is listed in `proxyip` (it is never
+connected to; the dial goes over the proxy's WebSocket). When the proxy has a real address on the
+network, use that address in both `address` and `proxyip`.
+
+To try it on one machine, with a Luanti server on port 30040 and an `lwproxy` setting
+`[[upstream]] port = 30000, target = "127.0.0.1:30040"`:
+
+    python3 tools/serve.py www 8099
+    open "http://127.0.0.1:8099/?go&name=Student1&address=127.0.0.2&port=30000&proxy=ws://127.0.0.1:7777/&proxyip=127.0.0.2"
+
+Tested in Chrome on macOS: the page loaded the web client (Luanti 5.18.0), dialed the proxy,
+and joined a Luanti 5.15.0 server running VoxeLibre. Not yet tested: a classroom roster or
+password, keyboard and mouse input, more than one client, a school network and its content filter.
+
