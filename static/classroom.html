@@ -140,6 +140,30 @@
       }
       checkTeacher();
       setInterval(checkTeacher, 5000);
+
+      // A teacher signs in to the dashboard with the same name and password they typed for
+      // the game. The page asks the dashboard first whether the name is a teacher's, and
+      // sends the password only if it is, so a student's password never goes there.
+      async function teacherSignIn(name, password) {
+          if (!cfg.dashboard) {
+              return;
+          }
+          try {
+              const ask = await fetch(cfg.dashboard + 'api/game-teacher?name=' + encodeURIComponent(name),
+                                      {credentials: 'include', cache: 'no-store'});
+              if (!ask.ok || !(await ask.json()).teacher) {
+                  return;
+              }
+              await fetch(cfg.dashboard + 'api/game-login', {
+                  method: 'POST', credentials: 'include',
+                  headers: {'Content-Type': 'text/plain'},
+                  body: JSON.stringify({name, password}),
+              });
+              checkTeacher();
+          } catch (err) {
+              // No dashboard running: the game still starts.
+          }
+      }
       pollTeacherSettings();
       setInterval(pollTeacherSettings, 4000);
       mtl.setPeers([{ws: cfg.proxy, wt: cfg.proxywt || '', ips: [cfg.proxyip]}]);
@@ -254,6 +278,7 @@
               confirmEl.focus();
               return;
           }
+          teacherSignIn(name, password);
           try {
               localStorage.setItem(NAME_KEY, name);
           } catch (err) {
