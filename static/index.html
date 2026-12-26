@@ -152,6 +152,13 @@
           return /^wss?:\/\//i.test(value) ? value : null;
       }
 
+      // ?proxywt=https://host:port/ is that proxy's WebTransport address. The page then tries
+      // WebTransport (datagrams, no head-of-line blocking) first and falls back to the WebSocket.
+      function directProxyWt() {
+          const value = (new URLSearchParams(window.location.search).get('proxywt') || '').trim();
+          return /^https:\/\//i.test(value) ? value : "";
+      }
+
       // In direct mode the one proxy is also the only peer. The client sends a game's datagrams
       // with DIAL when the game's address is a peer proxy's address, and that is how a
       // proxy with an [[upstream]] entry gets them. So a game at the proxy's own address and
@@ -164,7 +171,7 @@
           const ips = params.has('proxyip')
               ? params.get('proxyip').split(',').map(x => x.trim()).filter(Boolean)
               : [host];
-          return [{ws: direct, wt: "", ips}];
+          return [{ws: direct, wt: directProxyWt(), ips}];
       }
 
       // Connects to every proxy at once and PINGs each over its WebSocket.
@@ -176,7 +183,7 @@
           const direct = directProxy();
           if (direct) {
               consolePrint(`Using proxy ${direct}, as ?proxy= asks (no other proxy is contacted)`);
-              return Promise.resolve([direct, ""]);
+              return Promise.resolve([direct, directProxyWt()]);
           }
           return new Promise((resolve) => {
               const start = performance.now();

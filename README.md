@@ -167,8 +167,21 @@ network, use that address in both `address` and `proxyip`.
 To try it on one machine, with a Luanti server on port 30040 and an `lwproxy` setting
 `[[upstream]] port = 30000, target = "127.0.0.1:30040"`:
 
-    python3 tools/serve.py www 8099
+    python3 tools/serve.py www 8099            # add a third argument to listen on another address
     open "http://127.0.0.1:8099/?go&name=Student1&address=127.0.0.2&port=30000&proxy=ws://127.0.0.1:7777/&proxyip=127.0.0.2"
+
+    &proxywt=https://10.0.0.94:7770/   the proxy's WebTransport address (optional)
+
+With `proxywt` the page tries WebTransport first and falls back to the WebSocket. The proxy needs a
+`[[serve]]` block with `protocol = "wt"`, a certificate and a key (ECDSA P-256 works). A browser only
+accepts the certificate if it is trusted, or, for a test browser, listed with
+`--ignore-certificate-errors-spki-list=<base64 sha256 of the public key>` and
+`--origin-to-force-quic-on=host:port`.
+
+**The page itself needs HTTPS when it is not on localhost.** Served over plain HTTP from a network
+address, the browser reports `isSecureContext: false` and `crossOriginIsolated: false`, there is no
+`SharedArrayBuffer` and no `WebTransport`, and the game does not start. Only `localhost` and `127.0.0.1`
+are exempt. A classroom that serves the page to other devices needs a certificate those devices trust.
 
 Tested in Chrome on macOS: the page loaded the web client (Luanti 5.18.0), dialed the proxy,
 and joined a Luanti 5.15.0 server running VoxeLibre. Not yet tested: a classroom roster or
