@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Build Lab</title>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
+    <link rel="icon" type="image/png" href="/favicon.png" sizes="96x96">
+    <style>
+      /* The page for a class: a sign-in form, then the game. The launcher's own
+         terminal, console and settings are not shown. */
+      #terminal_container, #console_dock, #console_button, #settings_panel,
+      #luanti_start_panel, #coach_mark { display: none !important; }
+
+      #signin {
+        position: fixed; inset: 0; z-index: 100000;
+        display: flex; align-items: center; justify-content: center;
+        background: #14181c; color: #e8e8e8;
+        font: 16px/1.4 system-ui, sans-serif;
+      }
+      #signin form, #signin .status {
+        width: min(22em, 90vw); padding: 1.6em 1.8em;
+        background: #1f252b; border: 1px solid #39424b; border-radius: 8px;
+      }
+      #signin h1 { margin: 0 0 .8em; font-size: 1.5em; font-weight: 600; }
+      #signin label { display: block; margin: .8em 0 .25em; font-size: .9em; color: #b8c0c8; }
+      #signin input {
+        box-sizing: border-box; width: 100%; padding: .55em .6em;
+        font: inherit; color: inherit; background: #14181c;
+        border: 1px solid #4a5560; border-radius: 4px;
+      }
+      #signin input:focus { outline: 2px solid #5b9bd5; border-color: #5b9bd5; }
+      #signin button {
+        margin-top: 1.2em; width: 100%; padding: .6em; font: inherit; font-weight: 600;
+        color: #fff; background: #3d78b8; border: 0; border-radius: 4px; cursor: pointer;
+      }
+      #signin button:hover { background: #4a89cc; }
+      #signin button:disabled { background: #3a4550; cursor: default; }
+      #signin .note { min-height: 1.4em; margin: .9em 0 0; font-size: .9em; color: #f0a8a8; }
+      #signin .status { text-align: center; }
+      #signin .status p { margin: .4em 0; }
+      #signin progress { width: 100%; height: .6em; margin-top: .8em; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body style="background-color: black">
+    <noscript>
+      <p style="color:#ddd;font-family:sans-serif;margin:2em">JavaScript and WebAssembly must be enabled to play.</p>
+    </noscript>
+    <script type="text/javascript" src="classroom-config.js"></script>
+    <script type="text/javascript" src="%__RELEASE_UUID__%/launcher.js"></script>
+    <script type="text/javascript">
+      const cfg = window.CLASSROOM;
+      const NAME_KEY = 'classroom_name';
+      const MESSAGE_KEY = 'classroom_message';
+
+      // Lines the engine logs when it cannot join, with what to tell the student.
+      // Checked against the end of the log when the game ends.
+      const REASONS = [
+          [/Invalid password/i, 'That password is not right.'],
+          [/Access denied|not on the (class )?list|not allowed/i, 'The server would not let you in. Check your name with your teacher.'],
+          [/already (connected|logged)|name is already in use/i, 'That name is already signed in somewhere else.'],
+          [/Connection (failed|timed out)|timed out|Could not connect|connection to server lost/i, 'Could not reach the server.'],
+          [/server (is )?(full|too many)/i, 'The server is full.'],
+          [/kicked|banned/i, 'The server removed you.'],
+      ];
+
+      // The reason the last game ended, from the engine's log. Empty if it ended
+      // the ordinary way (the student chose Exit to Menu).
+      function endReason() {
+          const tail = consoleText.slice(-60).join('\n');
+          for (const [pattern, text] of REASONS) {
+              if (pattern.test(tail)) {
+                  return text;
+              }
+          }
+          return '';
+      }
+
+      // The launcher takes over the whole body, so it comes first and the form goes on top.
+      const mtl = new LuantiLauncher();
+      try {
+          mtl.setStorage('volume');
+      } catch (err) {
+          mtl.failStorage(`${err.message}`);
+      }
+      mtl.setLang(getDefaultLanguage(), false);
+      mtl.setPeers([{ws: cfg.proxy, wt: cfg.proxywt || '', ips: [cfg.proxyip]}]);
+      mtl.setProxy(cfg.proxy, cfg.proxywt || '');
+
+      // A name is typed to be seen; keep one proxy-sized label for each stage.
+      const loading = new Map();
+      mtl.onprogress = (task, fraction) => {
+          loading.set(task, fraction);
+          let sum = 0;
+          for (const v of loading.values()) {
+              sum += v;
+          }
+          const pct = Math.floor(100 * sum / Math.max(loading.size, 3));
+          barEl.value = pct;
+      };
+      mtl.onerror = (message) => {
+          showForm(`Could not start: ${message}`);
+      };
+      mtl.onexit = () => {
+          // The game ended: the student left, was refused, or lost the server. Go back
+          // to the form. After this returns, so the runtime shuts down first.
+          const reason = endReason();
+          try {
+              if (reason) {
+                  sessionStorage.setItem(MESSAGE_KEY, reason);
+              }
+          } catch (err) {
+              // The form comes back without the reason.
+          }
+          setTimeout(() => window.location.reload(), 0);
+      };
+
+      // The page is a form until the game draws its first frame. Loading the
+      // game files starts at once, so they are usually ready by the time a
+      // name and password have been typed.
+      const signin = document.createElement('div');
+      signin.id = 'signin';
+      signin.innerHTML = `
+        <form id="signin_form" autocomplete="on">
+          <h1></h1>
+          <label for="signin_name">Name</label>
+          <input id="signin_name" name="username" autocomplete="username"
+                 autocapitalize="off" spellcheck="false" required>
+          <label for="signin_password">Password</label>
+          <input id="signin_password" name="password" type="password"
+                 autocomplete="current-password" required>
+          <button id="signin_go" type="submit">Join</button>
+          <p class="note" id="signin_note" role="alert"></p>
+        </form>
+        <div class="status" id="signin_status" hidden>
+          <p id="signin_text">Starting...</p>
+          <progress id="signin_progress" max="100" value="0"></progress>
+        </div>`;
+      document.body.appendChild(signin);
+
+      const form = document.getElementById('signin_form');
+      const nameEl = document.getElementById('signin_name');
+      const passEl = document.getElementById('signin_password');
+      const noteEl = document.getElementById('signin_note');
+      const statusEl = document.getElementById('signin_status');
+      const textEl = document.getElementById('signin_text');
+      const barEl = document.getElementById('signin_progress');
+      form.querySelector('h1').textContent = cfg.title;
+      document.title = cfg.title;
+
+      // A step the page took on its own in the last visit (a game that ended).
+      // Read once, then forgotten.
+      try {
+          noteEl.textContent = sessionStorage.getItem(MESSAGE_KEY) || '';
+          sessionStorage.removeItem(MESSAGE_KEY);
+          nameEl.value = localStorage.getItem(NAME_KEY) || '';
+      } catch (err) {
+          // Storage can be blocked. The form still works.
+      }
+      (nameEl.value ? passEl : nameEl).focus();
+
+      function showForm(message) {
+          statusEl.hidden = true;
+          form.hidden = false;
+          document.getElementById('signin_go').disabled = false;
+          noteEl.textContent = message || '';
+      }
+
+      form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const name = nameEl.value.trim();
+          const password = passEl.value;
+          if (!name || !password) {
+              return;
+          }
+          try {
+              localStorage.setItem(NAME_KEY, name);
+          } catch (err) {
+              // Not remembered.
+          }
+          document.getElementById('signin_go').disabled = true;
+          form.hidden = true;
+          statusEl.hidden = false;
+          textEl.textContent = 'Joining ' + cfg.title + '...';
+
+          const args = new LuantiArgs();
+          args.go = true;
+          args.name = name;
+          args.password = password;
+          args.address = cfg.address;
+          args.port = cfg.port;
+          passEl.value = '';
+          mtl.launch(args);
+      });
+
+      // The game is up once it has drawn a frame. The launcher records that in startState.
+      const watch = setInterval(() => {
+          if (startState == 'done' && !mtExited) {
+              clearInterval(watch);
+              signin.remove();
+          } else if (startState == 'failed') {
+              clearInterval(watch);
+              showForm('Could not start the game in this browser.');
+          }
+      }, 150);
+    </script>
+  </body>
+</html>

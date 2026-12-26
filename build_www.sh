@@ -52,6 +52,8 @@ apply_substitutions() {
 pushd "$BASE_DIR/static"
 apply_substitutions htaccess_toplevel   "$WWW_DIR"/.htaccess
 apply_substitutions index.html  "$WWW_DIR"/index.html
+apply_substitutions classroom.html "$WWW_DIR"/classroom.html
+cp classroom-config.js "$WWW_DIR"/classroom-config.js
 apply_substitutions htaccess_release "$RELEASE_DIR"/.htaccess
 apply_substitutions launcher.js "$RELEASE_DIR"/launcher.js
 apply_substitutions worker.js "$RELEASE_DIR"/worker.js
