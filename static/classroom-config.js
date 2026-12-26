@@ -8,7 +8,7 @@
 //   title     shown on the sign-in form
 window.CLASSROOM = {
     title: 'Build Lab',
-    proxy: 'ws://127.0.0.1:7777/',
+    proxy: 'wss://127.0.0.1:30000/',
     proxywt: '',
     proxyip: '127.0.0.2',
     address: '127.0.0.2',
