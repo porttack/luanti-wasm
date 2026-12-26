@@ -36,6 +36,8 @@
       }
       #signin button:hover { background: #4a89cc; }
       #signin button:disabled { background: #3a4550; cursor: default; }
+      #signin button.link { background: none; border: 0; width: auto; padding: 0; margin: .7em 0 0; font-size: .9em; color: #8fbbe6; text-decoration: underline; cursor: pointer; }
+      #signin button.link:hover { background: none; color: #b5d3f0; }
       #signin .note { min-height: 1.4em; margin: .9em 0 0; font-size: .9em; color: #f0a8a8; }
       #signin .status { text-align: center; }
       #signin .status p { margin: .4em 0; }
@@ -130,7 +132,12 @@
           <label for="signin_password">Password</label>
           <input id="signin_password" name="password" type="password"
                  autocomplete="current-password" required>
+          <div id="signin_confirm_row" hidden>
+            <label for="signin_confirm">Type the password again</label>
+            <input id="signin_confirm" name="confirm" type="password" autocomplete="new-password">
+          </div>
           <button id="signin_go" type="submit">Join</button>
+          <button id="signin_first" class="link" type="button">First time? Choose a password</button>
           <p class="note" id="signin_note" role="alert"></p>
         </form>
         <div class="status" id="signin_status" hidden>
@@ -143,6 +150,9 @@
       const nameEl = document.getElementById('signin_name');
       const passEl = document.getElementById('signin_password');
       const noteEl = document.getElementById('signin_note');
+      const confirmRow = document.getElementById('signin_confirm_row');
+      const confirmEl = document.getElementById('signin_confirm');
+      const firstEl = document.getElementById('signin_first');
       const statusEl = document.getElementById('signin_status');
       const textEl = document.getElementById('signin_text');
       const barEl = document.getElementById('signin_progress');
@@ -160,6 +170,16 @@
       }
       (nameEl.value ? passEl : nameEl).focus();
 
+      // First time on the server: the password you type now is the one you keep, so
+      // ask for it twice. A typo would otherwise lock you out of your own account.
+      firstEl.addEventListener('click', () => {
+          confirmRow.hidden = !confirmRow.hidden;
+          passEl.autocomplete = confirmRow.hidden ? 'current-password' : 'new-password';
+          firstEl.textContent = confirmRow.hidden ? 'First time? Choose a password' : 'I already have a password';
+          noteEl.textContent = confirmRow.hidden ? '' : 'Choose a password you will remember. You use it every time.';
+          passEl.focus();
+      });
+
       function showForm(message) {
           statusEl.hidden = true;
           form.hidden = false;
@@ -172,6 +192,11 @@
           const name = nameEl.value.trim();
           const password = passEl.value;
           if (!name || !password) {
+              return;
+          }
+          if (!confirmRow.hidden && confirmEl.value !== password) {
+              noteEl.textContent = 'The two passwords do not match.';
+              confirmEl.focus();
               return;
           }
           try {
