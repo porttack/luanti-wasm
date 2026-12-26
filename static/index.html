@@ -152,6 +152,21 @@
           return /^wss?:\/\//i.test(value) ? value : null;
       }
 
+      // In direct mode the one proxy is also the only peer. The client sends a game's datagrams
+      // with DIAL when the game's address is a peer proxy's address, and that is how a
+      // proxy with an [[upstream]] entry gets them. So a game at the proxy's own address and
+      // an upstream port reaches the real server behind it. The proxy's addresses are the host
+      // in ?proxy= if it is an IP address, or ?proxyip=a,b for a host name.
+      function directPeers() {
+          const direct = directProxy();
+          const params = new URLSearchParams(window.location.search);
+          const host = new URL(direct).hostname.replace(/^\[|\]$/g, '');
+          const ips = params.has('proxyip')
+              ? params.get('proxyip').split(',').map(x => x.trim()).filter(Boolean)
+              : [host];
+          return [{ws: direct, wt: "", ips}];
+      }
+
       // Connects to every proxy at once and PINGs each over its WebSocket.
       // Resolves to [wsUrl, wtUrl] for the one with the best round trip, once
       // every proxy has answered or failed, or after PROXY_PROBE_MS at most.
@@ -371,7 +386,7 @@
           // Launching waits for the proxy probe started at the top of the
           // page. The launcher's own loading (the wasm module, the base and
           // certs packs) is already under way meanwhile.
-          mtl.setPeers(directProxy() ? [] : PROXY_REGIONS.map(([host, region, ips]) => {
+          mtl.setPeers(directProxy() ? directPeers() : PROXY_REGIONS.map(([host, region, ips]) => {
               const [ws, wt] = proxyUrls(host);
               return {ws, wt, ips};
           }));
