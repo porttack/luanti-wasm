@@ -1,0 +1,97 @@
+diff --git a/src/client/game_formspec.cpp b/src/client/game_formspec.cpp
+index b10e8dace..fbff033d0 100644
+--- a/src/client/game_formspec.cpp
++++ b/src/client/game_formspec.cpp
+@@ -412,13 +412,12 @@ void GameFormSpec::showPauseMenu()
+ #endif
+ #endif
+ 
++	// Classroom build: one plain Exit. Leaving a game ends the page's session, and
++	// the page goes back to its sign-in form, so "Exit to Menu" and "Exit to OS"
++	// would be the same thing twice.
+ 	os << "button_exit[0," << (ypos += button_height + spacing) << ";3.5," << button_height << ";btn_exit_menu;"
+ 		// TRANSLATORS: Pause menu button, try to keep the translation short
+-		<< strgettext("Exit to Menu") << "]";
+-
+-	os << "button_exit[0," << (ypos += button_height + spacing) << ";3.5," << button_height << ";btn_exit_os;"
+-		// TRANSLATORS: Pause menu button, try to keep the translation short (OS = Operating System)
+-		<< strgettext("Exit to OS") << "]";
++		<< strgettext("Exit") << "]";
+ 
+ 	os << "container_end[]";
+ 	if (!control_text.empty()) {
+diff --git a/src/client/sound.cpp b/src/client/sound.cpp
+index 290fb8708..a51a35b40 100644
+--- a/src/client/sound.cpp
++++ b/src/client/sound.cpp
+@@ -3,6 +3,7 @@
+ // Copyright (C) 2023 DS
+ 
+ #include "sound.h"
++#include <atomic>
+ 
+ #include "filesys.h"
+ #include "log.h"
+@@ -82,9 +83,13 @@ void ISoundManager::freeId(sound_handle_t id, u32 num_owners)
+ 		it->second -= num_owners;
+ }
+ 
++// Set by the page (emloop_set_mute in mainloop.cpp) when the teacher has turned
++// sound off for everyone. It wins over the player's own volume settings.
++std::atomic<bool> g_classroom_mute{false};
++
+ void sound_volume_control(ISoundManager *sound_mgr, bool is_window_active)
+ {
+-	bool mute_sound = g_settings->getBool("mute_sound");
++	bool mute_sound = g_classroom_mute.load() || g_settings->getBool("mute_sound");
+ 	if (mute_sound) {
+ 		sound_mgr->setListenerGain(0.0f);
+ 	} else {
+diff --git a/src/client/sound.h b/src/client/sound.h
+index 702c2d4ee..b521e34df 100644
+--- a/src/client/sound.h
++++ b/src/client/sound.h
+@@ -187,3 +187,7 @@ class DummySoundManager final : public ISoundManager
+  * settings, mute sound setting, and window activity.
+  */
+ void sound_volume_control(ISoundManager *sound_mgr, bool is_window_active);
++
++// True when the teacher has turned sound off for everyone. See sound.cpp.
++#include <atomic>
++extern std::atomic<bool> g_classroom_mute;
+diff --git a/src/mainloop.cpp b/src/mainloop.cpp
+index 7e6d59c7f..d78f24eed 100644
+--- a/src/mainloop.cpp
++++ b/src/mainloop.cpp
+@@ -1,6 +1,7 @@
+ #include "mainloop.h"
+ #include "volume_backend.h"
+ #include "porting.h" // signal_handler_killstatus
++#include "client/sound.h" // g_classroom_mute
+ #include <emscripten.h>
+ #include <emscripten/html5.h>
+ #include <emscripten/wasmfs.h>
+@@ -74,6 +75,11 @@ extern "C" {
+     EMSCRIPTEN_KEEPALIVE
+     void emloop_invoke_main(int argc, char* argv[]);
+ 
++    // Turn all sound off (1) or give it back to the player's own settings (0).
++    // The classroom page calls this from the teacher's switch.
++    EMSCRIPTEN_KEEPALIVE
++    void emloop_set_mute(int on);
++
+     // Ask the game to shut down, equivalent to Ctrl-C.
+     EMSCRIPTEN_KEEPALIVE
+     void emloop_request_exit();
+@@ -1368,6 +1374,11 @@ void emloop_invoke_main(int argc, char* argv[]) {
+     });
+ }
+ 
++// Called from the browser thread.
++void emloop_set_mute(int on) {
++    g_classroom_mute.store(on != 0);
++}
++
+ // Called from the browser thread.
+ void emloop_request_exit() {
+     // Does the same thing as SIGINT/SIGTERM.

@@ -6,6 +6,9 @@
 //             not the Luanti server (see "Classroom use" in README.md)
 //   address, port   the same pair, as the game sees them
 //   title     shown on the sign-in form
+//   dashboard the teacher dashboard's address, with the trailing slash, or '' for none.
+//             When this browser is signed in to it, it opens as a pane beside the game.
+//             Start the dashboard with --page-origin set to this page's origin.
 window.CLASSROOM = {
     title: 'Build Lab',
     proxy: 'wss://127.0.0.1:30000/',
@@ -13,4 +16,5 @@ window.CLASSROOM = {
     proxyip: '127.0.0.2',
     address: '127.0.0.2',
     port: 30000,
+    dashboard: 'https://127.0.0.1:30067/',
 };

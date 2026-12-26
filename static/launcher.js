@@ -1122,6 +1122,8 @@ var emloop_install_pack;
 var emloop_set_conf;
 var emloop_invoke_main;
 var emloop_request_exit;
+var emloop_set_mute;
+var mtMuteWanted = false;
 var emloop_terminal_input;
 var emloop_list_worlds;
 var emloop_zip_world;
@@ -1147,6 +1149,8 @@ function emloop_ready() {
     emloop_set_conf = Module.cwrap("emloop_set_conf", null, ["number", "number"]);
     emloop_invoke_main = Module.cwrap("emloop_invoke_main", null, ["number", "number"]);
     emloop_request_exit = Module.cwrap("emloop_request_exit", null, []);
+    emloop_set_mute = Module.cwrap("emloop_set_mute", null, ["number"]);
+    emloop_set_mute(mtMuteWanted ? 1 : 0);
     emloop_terminal_input = Module.cwrap("emloop_terminal_input", null, ["number", "number"]);
     emloop_list_worlds = Module.cwrap("emloop_list_worlds", null, []);
     emloop_zip_world = Module.cwrap("emloop_zip_world", null, ["number", "string"]);
@@ -1343,6 +1347,8 @@ function consoleUpdate() {
 const CONSOLE_MIN_WIDTH = 150;   // Smallest useful console
 const CONSOLE_MIN_CANVAS = 200;  // Never let the console swallow the whole canvas
 var consoleWidth = 0;
+// Width of a panel the page docks on the right (the classroom's teacher pane). 0 = none.
+var sidePanelWidth = 0;
 
 function consoleShown() {
     return consoleDock && consoleDock.style.display != 'none';
@@ -3540,7 +3546,7 @@ function fixGeometry(override) {
     if (consoleShown()) {
         setConsoleWidth(consoleWidth); // Re-clamp, in case the window shrank
     }
-    var dockWidth = consoleShown() ? consoleWidth : 0;
+    var dockWidth = (consoleShown() ? consoleWidth : 0) + sidePanelWidth;
 
     var isFullScreen = document.fullscreenElement ? true : false;
     if (isFullScreen) {
@@ -4426,6 +4432,24 @@ class LuantiLauncher {
     // URL (https://), which is preferred when the browser supports it and the
     // proxy answers over it, with the WebSocket as the fallback. Leave wtUrl
     // out to use only the WebSocket.
+    // Turn all game sound off for this player (true), or give it back to their own
+    // settings (false). Safe to call before the game has started.
+    setMute(on) {
+        mtMuteWanted = !!on;
+        if (emloop_set_mute) {
+            emloop_set_mute(mtMuteWanted ? 1 : 0);
+        }
+    }
+
+    // Keep the game out from under a panel the page has put on the right edge,
+    // `px` wide. 0 gives the space back.
+    setSidePanelWidth(px) {
+        sidePanelWidth = Math.max(0, px | 0);
+        if (canvasContainer) {
+            fixGeometry(true);
+        }
+    }
+
     setProxy(url, wtUrl) {
         this.proxyUrl = url;
         this.proxyWtUrl = wtUrl || "";

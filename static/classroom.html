@@ -87,6 +87,61 @@
           mtl.failStorage(`${err.message}`);
       }
       mtl.setLang(getDefaultLanguage(), false);
+
+      // The teacher's switches, published by the dashboard as a small file beside this
+      // page. For now there is one: sound off for everyone. Checked every few seconds.
+      // The page obeys it, so it covers the browser client only. A file the dashboard
+      // has stopped refreshing is ignored, so sound is never stuck off.
+      async function pollTeacherSettings() {
+          try {
+              const r = await fetch('classroom-state.json', {cache: 'no-store'});
+              if (r.ok) {
+                  const s = await r.json();
+                  const served = Date.parse(r.headers.get('Date') || '') / 1000;
+                  const fresh = !served || Math.abs(served - s.t) < 20;
+                  mtl.setMute(fresh && s.mute === true);
+              } else {
+                  mtl.setMute(false);
+              }
+          } catch (err) {
+              // No network: leave things as they are.
+          }
+      }
+
+      // The teacher pane. If this browser is signed in to the dashboard, show it
+      // beside the game. Students are never signed in, so they never see it.
+      const PANE_WIDTH = 320;
+      let pane = null;
+      async function checkTeacher() {
+          if (!cfg.dashboard) {
+              return;
+          }
+          let signedIn = false;
+          try {
+              const r = await fetch(cfg.dashboard + 'api/me', {credentials: 'include', cache: 'no-store'});
+              signedIn = r.ok;
+          } catch (err) {
+              // The dashboard is not running, or this is not the teacher's browser.
+          }
+          if (signedIn && !pane) {
+              pane = document.createElement('iframe');
+              pane.id = 'teacher_pane';
+              pane.title = 'Teacher dashboard';
+              pane.src = cfg.dashboard;
+              pane.style.cssText = 'position:fixed;top:0;right:0;height:100%;width:' + PANE_WIDTH +
+                  'px;border:0;border-left:1px solid #333;z-index:50;background:#14181c';
+              document.body.appendChild(pane);
+              mtl.setSidePanelWidth(PANE_WIDTH);
+          } else if (!signedIn && pane) {
+              pane.remove();
+              pane = null;
+              mtl.setSidePanelWidth(0);
+          }
+      }
+      checkTeacher();
+      setInterval(checkTeacher, 5000);
+      pollTeacherSettings();
+      setInterval(pollTeacherSettings, 4000);
       mtl.setPeers([{ws: cfg.proxy, wt: cfg.proxywt || '', ips: [cfg.proxyip]}]);
       mtl.setProxy(cfg.proxy, cfg.proxywt || '');
 

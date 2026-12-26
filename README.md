@@ -183,6 +183,14 @@ address, the browser reports `isSecureContext: false` and `crossOriginIsolated: 
 `SharedArrayBuffer` and no `WebTransport`, and the game does not start. Only `localhost` and `127.0.0.1`
 are exempt. A classroom that serves the page to other devices needs a certificate those devices trust.
 
+**The classroom engine patch.** `classroom-engine.patch` changes the game itself: the pause menu has one
+plain Exit button (no "Exit to Menu" or "Exit to OS"), and `emloop_set_mute` lets the page turn all sound
+off whatever the player's settings say. `sources/luanti` is a separate clone that is not in this repo, so
+apply the patch there (`git -C sources/luanti apply ../../classroom-engine.patch`) and rebuild with
+`./incremental.sh`. `classroom.html` polls `classroom-state.json` for the teacher's sound switch, and
+shows the teacher dashboard as a pane when this browser is signed in to it (`dashboard` in
+`classroom-config.js`). Both are enforced by the page, so they cover the browser client only.
+
 Tested in Chrome on macOS: the page loaded the web client (Luanti 5.18.0), dialed the proxy,
 and joined a Luanti 5.15.0 server running VoxeLibre. Not yet tested: a classroom roster or
 password, keyboard and mouse input, more than one client, a school network and its content filter.
