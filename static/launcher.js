@@ -3612,6 +3612,11 @@ const BROWSER_IGNORE_KEYS = new Set([
 
 // Prevent the browser from acting on these keys.
 function ignoreBrowserKeys(e) {
+    // A text field on the page (the classroom sign-in form) needs Tab, Backspace and
+    // the arrows. Only the F keys stay blocked there. The game's canvas is not editable.
+    if (isEditableTarget(e.target) && !e.code.startsWith('F')) {
+        return;
+    }
     if (BROWSER_IGNORE_KEYS.has(e.code)) {
         e.preventDefault();
     }
