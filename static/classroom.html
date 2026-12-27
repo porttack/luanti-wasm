@@ -40,6 +40,7 @@
       #signin button.link:hover { background: none; color: #b5d3f0; }
       #signin .note { min-height: 1.4em; margin: .9em 0 0; font-size: .9em; color: #f0a8a8; }
       #signin .status { text-align: center; }
+      #signin .credits { display: block; margin-top: 1em; font-size: .8em; color: #7f8b96; }
       #signin .status p { margin: .4em 0; }
       #signin progress { width: 100%; height: .6em; margin-top: .8em; }
       [hidden] { display: none !important; }
@@ -252,12 +253,20 @@
           <button id="signin_go" type="submit">Join</button>
           <button id="signin_first" class="link" type="button">First time? Choose a password</button>
           <p class="note" id="signin_note" role="alert"></p>
+          <a class="credits" id="signin_credits" target="_blank" rel="noopener" hidden>Credits and licences</a>
         </form>
         <div class="status" id="signin_status" hidden>
           <p id="signin_text">Starting...</p>
           <progress id="signin_progress" max="100" value="0"></progress>
         </div>`;
       document.body.appendChild(signin);
+
+      // Where the server has a page saying whose work the game is made of.
+      if (cfg.credits) {
+          const credits = document.getElementById('signin_credits');
+          credits.href = cfg.credits;
+          credits.hidden = false;
+      }
 
       const form = document.getElementById('signin_form');
       const nameEl = document.getElementById('signin_name');
