@@ -160,15 +160,16 @@
       // A teacher signs in to the dashboard with the same name and password they typed for
       // the game. The page asks the dashboard first whether the name is a teacher's, and
       // sends the password only if it is, so a student's password never goes there.
+      // True once the password has been sent, so there is nothing more to try.
       async function teacherSignIn(name, password) {
           if (!cfg.dashboard) {
-              return;
+              return false;
           }
           try {
               const ask = await fetch(cfg.dashboard + 'api/game-teacher?name=' + encodeURIComponent(name),
                                       {credentials: 'include', cache: 'no-store'});
               if (!ask.ok || !(await ask.json()).teacher) {
-                  return;
+                  return false;
               }
               await fetch(cfg.dashboard + 'api/game-login', {
                   method: 'POST', credentials: 'include',
@@ -176,8 +177,24 @@
                   body: JSON.stringify({name, password}),
               });
               checkTeacher();
+              return true;
           } catch (err) {
               // No dashboard running: the game still starts.
+              return false;
+          }
+      }
+      // On a teacher's very first sign-in there is no account yet: the game makes it as they
+      // join. So once the game is up, ask again for a while.
+      let entered = null; // what was typed, and the first try
+      async function teacherSignInAfterJoin() {
+          if (!entered || await entered.first) {
+              return;
+          }
+          for (const seconds of [2, 5, 10, 20, 40]) {
+              await new Promise((done) => setTimeout(done, seconds * 1000));
+              if (await teacherSignIn(entered.name, entered.password)) {
+                  return;
+              }
           }
       }
       // The name as the class list spells it. Capitals, spaces and periods are easy to get wrong,
@@ -329,7 +346,7 @@
               return;
           }
           nameEl.value = name;
-          teacherSignIn(name, password);
+          entered = {name, password, first: teacherSignIn(name, password)};
           try {
               localStorage.setItem(NAME_KEY, name);
           } catch (err) {
@@ -354,6 +371,7 @@
           if (startState == 'done' && !mtExited) {
               clearInterval(watch);
               signin.remove();
+              teacherSignInAfterJoin();
           } else if (startState == 'failed') {
               clearInterval(watch);
               showForm('Could not start the game in this browser.');
