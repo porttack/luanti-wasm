@@ -1,7 +1,6 @@
-diff -urN openssl-1.1.1n/Configurations/10-main.conf openssl-1.1.1n-fixed/Configurations/10-main.conf
---- openssl-1.1.1n/Configurations/10-main.conf	2022-03-15 14:37:47.000000000 +0000
-+++ openssl-1.1.1n-fixed/Configurations/10-main.conf	2022-04-05 10:48:27.348576840 +0000
-@@ -657,7 +657,8 @@
+--- openssl-3.5.10/Configurations/10-main.conf	2026-12-01 06:25:11
++++ openssl-3.5.10-fixed/Configurations/10-main.conf	2026-12-27 12:00:19
+@@ -704,7 +704,8 @@
      },
      "linux-generic64" => {
          inherit_from     => [ "linux-generic32" ],
@@ -11,15 +10,19 @@ diff -urN openssl-1.1.1n/Configurations/10-main.conf openssl-1.1.1n-fixed/Config
      },
  
      "linux-ppc" => {
-diff -urN openssl-1.1.1n/crypto/rand/rand_unix.c openssl-1.1.1n-fixed/crypto/rand/rand_unix.c
---- openssl-1.1.1n/crypto/rand/rand_unix.c	2022-04-05 10:54:21.980130409 +0000
-+++ openssl-1.1.1n-fixed/crypto/rand/rand_unix.c	2022-04-05 09:27:47.960526811 +0000
-@@ -369,7 +369,7 @@
-      * Note: Sometimes getentropy() can be provided but not implemented
-      * internally. So we need to check errno for ENOSYS
-      */
--#  if defined(__GNUC__) && __GNUC__>=2 && defined(__ELF__) && !defined(__hpux)
-+#  if defined(__EMSCRIPTEN__)
-     extern int getentropy(void *buffer, size_t length) __attribute__((weak));
+--- a/crypto/pem/pem_local.h	2026-12-27 12:14:09
++++ b/crypto/pem/pem_local.h	2026-12-27 12:14:09
+@@ -12,6 +12,13 @@
+ #include <openssl/encoder.h>
  
-     if (getentropy != NULL) {
+ /*
++ * The web build's emsocket.h stands in for unistd.h and makes "write" a macro.
++ * The macros below pass the word write along to build function names, so undo
++ * it here. Both files that include this one do so after their other headers.
++ */
++#undef write
++
++/*
+  * Selectors, named according to the ASN.1 names used throughout libcrypto.
+  *
+  * Note that these are not absolutely mandatory, they are rather a wishlist

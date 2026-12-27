@@ -22,6 +22,10 @@ emconfigure ./Configure linux-generic64 \
   no-dtls \
   no-shared \
   no-dso \
+  no-quic \
+  no-tests \
+  no-apps \
+  no-docs \
   -DPEDANTIC \
   --prefix="$INSTALL_DIR" --openssldir=/ssl
 

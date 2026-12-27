@@ -11,7 +11,7 @@ source common.sh
 #    $ ./fetch_sources.sh
 #
 
-getsource "https://www.openssl.org/source/openssl-1.1.1n.tar.gz" 40dceb51a4f6a5275bde0e6bf20ef4b91bfc32ed57c0552e2e8e15463372b17a
+getsource "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz" 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 getsource "https://curl.se/download/curl-7.82.0.tar.bz2" 46d9a0400a33408fd992770b04a44a7434b3036f2e8089ac28b57573d59d371f
 getsource "https://www.libarchive.org/downloads/libarchive-3.6.1.tar.xz" 5a411aceb978f43e626f0c2d1812ddd8807b645ed892453acabd532376c148e6
 getsource "https://github.com/nih-at/libzip/releases/download/v1.11.4/libzip-1.11.4.tar.xz" 8a247f57d1e3e6f6d11413b12a6f28a9d388de110adc0ec608d893180ed7097b
