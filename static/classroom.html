@@ -71,6 +71,16 @@
       // the ordinary way (the student chose Exit to Menu).
       function endReason() {
           const tail = consoleText.slice(-60).join('\n');
+          // Refused for capitals only: the server says how the name is spelled. Fill it in.
+          const spelled = tail.match(/class list is ([A-Za-z0-9_-]+)\./) || tail.match(/Another account called '([A-Za-z0-9_-]+)'/);
+          if (spelled) {
+              try {
+                  localStorage.setItem(NAME_KEY, spelled[1]);
+              } catch (err) {
+                  // Not remembered. The message still says the spelling.
+              }
+              return 'Your name is spelled ' + spelled[1] + '. Type it that way with your password.';
+          }
           for (const [pattern, text] of REASONS) {
               if (pattern.test(tail)) {
                   return text;
@@ -164,6 +174,25 @@
               // No dashboard running: the game still starts.
           }
       }
+      // The name as the class list spells it. Capitals, spaces and periods are easy to get wrong,
+      // so they don't count: the dashboard, which can read the roster, gives the real spelling.
+      // The game allows no spaces or periods in a name, so those come off either way.
+      async function classListName(typed) {
+          if (cfg.dashboard) {
+              try {
+                  const r = await fetch(cfg.dashboard + 'api/roster-name?name=' + encodeURIComponent(typed),
+                                        {credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(2500)});
+                  const found = r.ok && (await r.json()).name;
+                  if (found) {
+                      return found;
+                  }
+              } catch (err) {
+                  // No dashboard: go on with what was typed.
+              }
+          }
+          return typed.replace(/[\s.]+/g, '');
+      }
+
       pollTeacherSettings();
       setInterval(pollTeacherSettings, 4000);
       mtl.setPeers([{ws: cfg.proxy, wt: cfg.proxywt || '', ips: [cfg.proxyip]}]);
@@ -266,11 +295,12 @@
           noteEl.textContent = message || '';
       }
 
-      form.addEventListener('submit', (event) => {
+      form.addEventListener('submit', async (event) => {
           event.preventDefault();
-          const name = nameEl.value.trim();
+          const typed = nameEl.value.trim();
           const password = passEl.value;
-          if (!name || !password) {
+          const goEl = document.getElementById('signin_go');
+          if (!typed || !password || goEl.disabled) {
               return;
           }
           if (!confirmRow.hidden && confirmEl.value !== password) {
@@ -278,13 +308,19 @@
               confirmEl.focus();
               return;
           }
+          goEl.disabled = true;
+          const name = await classListName(typed);
+          if (!name) {
+              goEl.disabled = false;
+              return;
+          }
+          nameEl.value = name;
           teacherSignIn(name, password);
           try {
               localStorage.setItem(NAME_KEY, name);
           } catch (err) {
               // Not remembered.
           }
-          document.getElementById('signin_go').disabled = true;
           form.hidden = true;
           statusEl.hidden = false;
           textEl.textContent = 'Joining ' + cfg.title + '...';
